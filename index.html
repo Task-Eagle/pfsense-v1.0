@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Firewalla vs. pfSense: Network Security</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700&family=Fira+Code:wght@400;500&display=swap');
+
+    :root {
+      --bg-app: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-bubble-user: #e2e8f0;
+      --bg-bubble-ai: #ffffff;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --accent: #4f46e5;
+      --accent-light: #e0e7ff;
+      --border: #e2e8f0;
+      --code-bg: #0f172a;
+      --code-text: #f8fafc;
+      --code-header-bg: #1e293b;
+      --scrollbar-thumb: #cbd5e1;
+    }
+
+    [data-theme="dark"] {
+      --bg-app: #0f172a;
+      --bg-card: #1e293b;
+      --bg-bubble-user: #334155;
+      --bg-bubble-ai: #1e293b;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --accent: #6366f1;
+      --accent-light: #312e81;
+      --border: #334155;
+      --code-bg: #020617;
+      --code-text: #f8fafc;
+      --code-header-bg: #0f172a;
+      --scrollbar-thumb: #475569;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      box-sizing: border-box;
+      padding: 2rem 1.5rem;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-title-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .metadata {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .badge {
+      background-color: var(--accent-light);
+      color: var(--accent);
+      padding: 0.15rem 0.5rem;
+      border-radius: 9999px;
+      font-weight: 500;
+      font-size: 0.75rem;
+    }
+
+    .theme-switch-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .theme-switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 24px;
+    }
+
+    .theme-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #cbd5e1;
+      transition: .3s;
+      border-radius: 34px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    input:checked + .slider {
+      background-color: var(--accent);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(24px);
+    }
+
+    .message-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .message-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 1.25rem 1.5rem;
+      border-radius: 1rem;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+      transition: transform 0.2s ease, border-color 0.3s ease, background-color 0.3s ease;
+    }
+
+    .message-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .message-card.role-user {
+      background-color: var(--bg-bubble-user);
+      align-self: flex-end;
+      max-width: 85%;
+    }
+
+    .message-card.role-assistant {
+      background-color: var(--bg-bubble-ai);
+      align-self: flex-start;
+      width: 100%;
+    }
+
+    .message-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .message-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .message-card.role-user .message-avatar {
+      background-color: var(--accent);
+      color: white;
+    }
+
+    .message-card.role-assistant .message-avatar {
+      background-color: #10b981;
+      color: white;
+    }
+
+    .message-content {
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .message-content p:first-child {
+      margin-top: 0;
+    }
+
+    .message-content p:last-child {
+      margin-bottom: 0;
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+      margin: 1rem 0;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background-color: var(--bg-app);
+      font-weight: 600;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .code-card {
+      margin: 1rem 0;
+      border-radius: 0.5rem;
+      overflow: hidden;
+      background-color: var(--code-bg);
+      color: var(--code-text);
+      border: 1px solid var(--border);
+    }
+
+    .code-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 1rem;
+      background-color: var(--code-header-bg);
+      border-bottom: 1px solid var(--border);
+      font-family: 'Fira Code', monospace;
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+
+    .code-lang {
+      text-transform: lowercase;
+    }
+
+    .copy-code-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: #94a3b8;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.25rem;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      transition: all 0.2s ease;
+    }
+
+    .copy-code-btn:hover {
+      background-color: rgba(255, 255, 255, 0.05);
+      color: var(--code-text);
+    }
+
+    .copy-icon {
+      fill: currentColor;
+    }
+
+    pre {
+      margin: 0;
+      padding: 1rem;
+      overflow-x: auto;
+    }
+
+    code {
+      font-family: 'Fira Code', Consolas, Monaco, monospace;
+      font-size: 0.875rem;
+    }
+
+    :not(pre) > code {
+      background-color: var(--bg-bubble-user);
+      color: var(--text-primary);
+      padding: 0.15rem 0.3rem;
+      border-radius: 0.25rem;
+      font-size: 0.85em;
+    }
+
+    blockquote {
+      margin: 1rem 0;
+      padding-left: 1rem;
+      border-left: 4px solid var(--accent);
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    .math-block {
+      display: block;
+      margin: 1rem 0;
+      text-align: center;
+      overflow-x: auto;
+    }
+
+    .math-inline {
+      padding: 0 0.15rem;
+    }
+
+    h2, h3, h4 {
+      font-family: 'Outfit', sans-serif;
+      margin-top: 1.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb);
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--text-secondary);
+    }
+
+    @media print {
+      @page {
+        margin: 15mm;
+      }
+      body {
+        background-color: transparent !important;
+      }
+      .theme-switch-wrapper,
+      .copy-code-btn {
+        display: none !important;
+      }
+      .container {
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+      .message-card {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        box-shadow: none !important;
+      }
+      .code-card {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, { delimiters: [ {left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false} ] });"></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="header-title-section">
+        <div class="metadata">
+          <span class="badge">AI</span>
+          <span class="meta-item">Exported: 7/15/2026 07:30:18</span>
+          <span class="meta-item"><a href="https://gemini.google.com/app/640a68f7a3291e79" target="_blank" style="color: inherit;">Original Link</a></span>
+        </div>
+        <h1>Firewalla vs. pfSense: Network Security</h1>
+      </div>
+      <div class="theme-switch-wrapper">
+        <span style="font-size: 0.85rem; color: var(--text-secondary);">Dark Theme</span>
+        <label class="theme-switch" for="theme-toggle-checkbox">
+          <input type="checkbox" id="theme-toggle-checkbox" />
+          <div class="slider"></div>
+        </label>
+      </div>
+    </header>
+
+    <main class="message-list">
+      
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>What is Firewalla or pfSense?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>Both <strong>Firewalla</strong> and <strong>pfSense</strong> are powerful, next-generation firewall and network security solutions designed to protect home and business networks. However, they take completely opposite approaches to achieving that goal.</p>
+<p>Think of <strong>Firewalla</strong> as a sleek, modern smartphone app that manages your network for you, while <strong>pfSense</strong> is a heavy-duty, highly customizable enterprise cockpit where you control every single lever.</p>
+<p>Here is a breakdown of what they are and how they compare.</p>
+<h2>What is Firewalla?</h2>
+<p><strong>Firewalla</strong> is a dedicated, plug-and-play hardware security appliance. It is designed for users who want enterprise-grade network security, parental controls, and ad-blocking without needing a degree in network engineering.</p>
+<ul>
+<li><strong>How it works:</strong> You buy a specific Firewalla device (like the Purple or Gold), plug it into your router, and manage everything entirely through a polished <strong>mobile app</strong>.</li>
+</ul>
+<ul>
+<li><strong>Key Features:</strong> Automatic intrusion prevention, deep packet inspection, built-in VPN server/client, simple device access schedules, and easy-to-read network traffic graphs.</li>
+</ul>
+<h2>What is pfSense?</h2>
+<p><strong>pfSense</strong> is an open-source, enterprise-grade firewall and routing software based on the FreeBSD operating system. It is incredibly powerful and can be installed on almost any computer hardware with multiple network ports.</p>
+<ul>
+<li><strong>How it works:</strong> You can buy pre-configured hardware from Netgate (the company behind pfSense), or you can download the software for free and install it on an old PC or a custom-built mini PC. You manage it through a comprehensive <strong>web-based dashboard</strong>.</li>
+</ul>
+<ul>
+<li><strong>Key Features:</strong> Highly granular firewall rules, advanced routing capabilities, detailed traffic shaping, multi-WAN support (using multiple internet providers at once), and an extensive library of third-party packages (like Snort or Suricata for intrusion detection).</li>
+</ul>
+<h2>Firewalla vs. pfSense: Head-to-Head</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+  <th style="text-align: left;">Feature</th>
+  <th style="text-align: left;">Firewalla</th>
+  <th style="text-align: left;">pfSense</th>
+</tr></thead>
+<tbody>
+<tr>
+  <td style="text-align: left;"><strong>Target Audience</strong></td>
+  <td style="text-align: left;">Enthusiasts, families, and small businesses who want power with simplicity.</td>
+  <td style="text-align: left;">Sysadmins, IT professionals, and hardcore homelabbers who want total control.</td>
+</tr>
+<tr>
+  <td style="text-align: left;"><strong>Interface</strong></td>
+  <td style="text-align: left;">Mobile app (iOS &amp; Android). Very visual and user-friendly.</td>
+  <td style="text-align: left;">Web UI. Dense, text-heavy, and packed with complex configuration menus.</td>
+</tr>
+<tr>
+  <td style="text-align: left;"><strong>Hardware</strong></td>
+  <td style="text-align: left;">Must use proprietary Firewalla hardware.</td>
+  <td style="text-align: left;">Open. Buy pre-built Netgate appliances or use your own hardware (DIY).</td>
+</tr>
+<tr>
+  <td style="text-align: left;"><strong>Cost</strong></td>
+  <td style="text-align: left;">High upfront hardware cost, but no subscription fees for core features.</td>
+  <td style="text-align: left;">Free software. Cost depends entirely on the hardware you choose to run it on.</td>
+</tr>
+<tr>
+  <td style="text-align: left;"><strong>Learning Curve</strong></td>
+  <td style="text-align: left;"><strong>Low.</strong> You can be up and running securely in 5 minutes.</td>
+  <td style="text-align: left;"><strong>High.</strong> Requires a solid understanding of networking fundamentals (subnets, VLANs, routing).</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Which one should you choose?</h2>
+<ul>
+<li><strong>Choose Firewalla if:</strong> You want to see exactly what your devices are doing, block ads, and isolate your smart home gadgets effortlessly, and you prefer a seamless mobile app experience over tweaking configuration files.</li>
+</ul>
+<ul>
+<li><strong>Choose pfSense if:</strong> You love tinkering, want to learn advanced networking, need complex routing setups, or want to repurpose old PC hardware into a massive, enterprise-grade firewall without spending a dime on software.</li>
+</ul>
+<p>Are you looking to upgrade your home network setup, or are you just curious about how these two handle traffic?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>I want to protect my network through a safe routing using a phisical firewall like pf sense or firewalla. I would like to segment my network by creating an isolated wifi (VLAN) exclusive for 6 devices.</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>Segmenting your network with a VLAN (Virtual Local Area Network) to isolate specific devices is an excellent security practice, especially for IoT devices, smart home gear, or a dedicated lab environment.</p>
+<p>To achieve this using a physical firewall like <strong>Firewalla</strong> or <strong>pfSense</strong>, you need to understand that the firewall alone cannot broadcast isolated Wi-Fi. You will need a <strong>network setup capable of handling &quot;VLAN tags.&quot;</strong></p>
+<p>Here is exactly how the architecture works and how the two firewalls handle it.</p>
+<h2>The Required Hardware Setup</h2>
+<p>To successfully route an isolated Wi-Fi network to a specific VLAN, your hardware chain must look like this:</p>
+<div class="code-card">
+  <div class="code-card-header">
+    <span class="code-lang">code</span>
+    <button class="copy-code-btn" onclick="copyCode(this)">
+      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+  <pre><code class="language-code">[Internet/Modem] 
+       │
+[Firewall: pfSense or Firewalla]  &lt;-- Creates &amp; manages the VLANs
+       │
+[Managed Network Switch]          &lt;-- (Optional but recommended) Carries VLAN tags to ports
+       │
+[VLAN-Capable Access Point]       &lt;-- Broadcasts the specific &quot;Isolated Wi-Fi&quot; SSID</code></pre>
+</div>
+<blockquote>⚠️ <strong>Crucial Note:</strong> You cannot use a standard consumer &quot;all-in-one&quot; Wi-Fi router as your Access Point unless it explicitly supports <strong>VLAN ID mapping per SSID</strong> (often found in prosumer gear like Ubiquiti UniFi, TP-Link Omada, or Netgear Insight). If your Access Point doesn&#039;t support VLANs, it will bunch all wireless traffic together, defeating the firewall&#039;s isolation.</blockquote>
+<h2>How it works on Firewalla (e.g., Gold or Purple)</h2>
+<p>Firewalla makes VLAN creation incredibly visual and straightforward via its mobile app.</p>
+<h3>The Process:</h3>
+<ol>
+<li><strong>Create the Network:</strong> In the Firewalla app, you go to <strong>Network</strong> -&gt; <strong>Edit</strong> -&gt; <strong>Create Network</strong>. You select <strong>VLAN</strong>, give it a VLAN ID (e.g., <code>VLAN 20</code>), and assign it a subnet (e.g., <code>192.168.20.1/24</code>).</li>
+</ol>
+<ol>
+<li><strong>Configure the Port:</strong> You assign this VLAN to one of the physical LAN ports on the Firewalla that connects to your Access Point or Managed Switch.</li>
+</ol>
+<ol>
+<li><strong>Map the Wi-Fi:</strong> In your Access Point&#039;s controller interface, you create a new Wi-Fi network named something like &quot;Isolated-6&quot; and type in <code>20</code> as the VLAN ID.</li>
+</ol>
+<ol>
+<li><strong>Enforce Isolation:</strong> By default, Firewalla allows local networks to talk to each other. To lock down your 6 devices, you simply go to the <strong>Rules</strong> engine in the app and create a rule: <strong>Block</strong> traffic from <strong>VLAN 20</strong> to <strong>All Local Networks</strong>.</li>
+</ol>
+<h2>How it works on pfSense</h2>
+<p>pfSense gives you enterprise-grade, absolute control over the encapsulation and firewall rules, but it requires manual configuration for every step.</p>
+<h3>The Process:</h3>
+<ol>
+<li><strong>Create the VLAN Interface:</strong> Go to <strong>Interfaces</strong> -&gt; <strong>Assignments</strong> -&gt; <strong>VLANs</strong>. Click add, choose your parent physical network card (NIC), and assign a tag (e.g., <code>VLAN 20</code>).</li>
+</ol>
+<ol>
+<li><strong>Enable and Interface IP:</strong> Go to <strong>Interfaces</strong> -&gt; <strong>Interface Assignments</strong> and add the new VLAN interface. Enable it, name it (e.g., <code>ISOLATED_WI_FI</code>), and configure a static IPv4 address (e.g., <code>192.168.20.1</code>).</li>
+</ol>
+<ol>
+<li><strong>Set up DHCP:</strong> Go to <strong>Services</strong> -&gt; <strong>DHCP Server</strong>, select your new interface, enable it, and set a pool range so your 6 devices automatically get IP addresses when they connect.</li>
+</ol>
+<ol>
+<li><strong>Configure the Access Point:</strong> Just like with Firewalla, you configure your wireless Access Point to tag your specific Wi-Fi network with <code>VLAN 20</code>.</li>
+</ol>
+<ol>
+<li><strong>Create the &quot;Deny&quot; Firewall Rules:</strong> Unlike Firewalla, pfSense operates on a &quot;Block All By Default&quot; stance. You will need to go to <strong>Firewall</strong> -&gt; <strong>Rules</strong> -&gt; <strong>ISOLATED_WI_FI</strong> and create rules:</li>
+</ol>
+<p>*   <strong>Pass</strong> traffic from VLAN 20 to the internet (WAN).</p>
+<p>*   <strong>Reject/Block</strong> traffic where the destination is your main LAN subnet.</p>
+<h2>Which one handles this better?</h2>
+<ul>
+<li><strong>Choose Firewalla if</strong> you want to set this up in 10 minutes without worrying about accidental rule leaks. Its interface lets you group those 6 specific devices into a logical &quot;Target List&quot; or &quot;Group&quot; and monitor their bandwidth easily from your phone.</li>
+</ul>
+<ul>
+<li><strong>Choose pfSense if</strong> you want absolute control over the traffic filtering. For example, if you want 4 of those devices to talk to the internet, 2 to be completely local-only, and 1 to use a specific VPN gateway, pfSense handles complex routing matrixes flawlessly.</li>
+</ul>
+<p>Do you already have a VLAN-capable Access Point (like a UniFi or Omada unit) to broadcast the isolated SSID, or do you need recommendations on that part of the hardware chain as well?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>I have some experience with hardware and software, and I have performed rom flashing to android phones, Linux and Windows installations, and drive partitioning. I can try to do the pfSense method, but I want to know how to do it with my own hardware or purchase a cheap hardware. I have two raspberry PI (one is newer than the other), and a spare NUC PC with 8GB RAM and 1TB hdd (I can switch to a 250 GB ssd if needed) with an ethernet port.</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>Given your experience with Android ROM flashing, Linux installations, and partitioning, you have the exact technical foundation needed to build a DIY pfSense firewall. It’s a highly rewarding project, and you will find the installation process very familiar.</p>
+<p>Here is how your current hardware stacks up, why the <strong>NUC is your best option</strong>, and the specific hardware catch you need to solve.</p>
+<h2>Hardware Evaluation: NUC vs. Raspberry Pi</h2>
+<h3>1. The Raspberry Pis (Not Recommended for pfSense)</h3>
+<p>While you can run other firewall software (like OpenWrt) on a Pi, <strong>pfSense does not officially support Raspberry Pi hardware</strong>. pfSense is built on FreeBSD and requires an x86-64 (Intel/AMD) architecture or specific ARM chips sold directly by Netgate.</p>
+<h3>2. The Intel NUC (Perfect Candidate)</h3>
+<p>Your spare NUC is an excellent candidate. An Intel CPU, 8GB of RAM, and a 250GB SSD are actually <strong>massive overkill</strong> for pfSense (which can comfortably run on 2GB of RAM and a 30GB drive).</p>
+<ul>
+<li><strong>Storage Advice:</strong> <strong>Absolutely swap in the 250GB SSD.</strong> pfSense writes logs constantly; a spinning HDD will bottleneck the system and wear out much faster than an SSD.</li>
+</ul>
+<h2>The &quot;One Ethernet Port&quot; Problem (And How to Fix It)</h2>
+<p>A standard firewall requires at least <strong>two physical network ports</strong>:</p>
+<ol>
+<li><strong>WAN Port:</strong> Connects to your Modem (Internet In).</li>
+</ol>
+<ol>
+<li><strong>LAN Port:</strong> Connects to your internal network/switch (Secure Internet Out).</li>
+</ol>
+<p>Since your NUC only has <strong>one built-in Ethernet port</strong>, you have two ways to solve this:</p>
+<h3>Option A: The &quot;Router-on-a-Stick&quot; Method (Highly Recommended for You)</h3>
+<p>Since your goal is already to use VLANs, you can use a single network cable to carry <strong>both</strong> your WAN (internet) and LAN traffic.</p>
+<p>To do this, you need a <strong>Managed Network Switch</strong> (a cheap 5-port or 8-port managed switch from TP-Link, Netgear, or D-Link costs around <span class="math-inline">$20–$</span>30).</p>
+<ul>
+<li><strong>How it works:</strong> You plug your modem into Port 1 of the managed switch (assigned to WAN VLAN). You plug your NUC into Port 2 (assigned to trunk both WAN and LAN VLANs). The NUC separates the traffic virtually inside pfSense.</li>
+</ul>
+<h3>Option B: Add a Second Physical Port</h3>
+<p>You can add a physical port to the NUC, but you have to be careful with compatibility:</p>
+<ul>
+<li><strong>M.2 to Gigabit Ethernet Card:</strong> If your NUC has an open internal M.2 PCIe slot, you can buy an M.2 expansion card that adds a physical RJ45 Ethernet port. This is incredibly stable and highly recommended.</li>
+</ul>
+<ul>
+<li><strong>USB-to-Ethernet Adapter:</strong> This is the easiest method, but <strong>FreeBSD has poor driver support for USB network adapters</strong>. If you go this route, you <em>must</em> purchase an adapter using an <strong>Asix (AX88179)</strong> chip or a <strong>Realtek</strong> chip with verified FreeBSD 14 compatibility. Avoid this if you want 100% uptime.</li>
+</ul>
+<h2>Step-by-Step Guide to Installing pfSense on the NUC</h2>
+<h3>Step 1: Flash the Installer</h3>
+<ol>
+<li>Go to the official pfSense website and download the <strong>Community Edition (CE)</strong>. Choose the <strong>AMD64 (64-bit) USB Memstick Installer</strong> and the <code>VGA</code> console type.</li>
+</ol>
+<ol>
+<li>Use a tool like <strong>BalenaEtcher</strong> or <strong>Rufus</strong> (which you’ve likely used for Linux ISOs) to flash the downloaded image onto a spare USB thumb drive.</li>
+</ol>
+<h3>Step 2: Prepare the NUC</h3>
+<ol>
+<li>Swap the 1TB HDD out for the <strong>250GB SSD</strong>.</li>
+</ol>
+<ol>
+<li>Plug a keyboard, a monitor, and your flashed USB drive into the NUC.</li>
+</ol>
+<ol>
+<li>Boot the NUC and enter the BIOS. Ensure that <strong>UEFI boot is enabled</strong> and <strong>Secure Boot is disabled</strong>.</li>
+</ol>
+<h3>Step 3: The Installation</h3>
+<ol>
+<li>Boot from the USB drive. You will see the FreeBSD/pfSense welcome screen.</li>
+</ol>
+<ol>
+<li>Accept the copyright notice and select <strong>Install pfSense</strong>.</li>
+</ol>
+<ol>
+<li>Choose your keymap, and when prompted for partitioning, select <strong>Auto (ZFS)</strong>. ZFS is highly resilient against sudden power losses.</li>
+</ol>
+<ol>
+<li>Proceed with the installation. Once completed, remove the USB drive and reboot the NUC.</li>
+</ol>
+<h3>Step 4: Interface Assignment (The Critical Step)</h3>
+<p>Upon reboot, the NUC will boot into the pfSense text console. It will ask you:</p>
+<blockquote><em>Do you want to set up VLANs now?</em></blockquote>
+<ul>
+<li><strong>If using Option A (Router-on-a-Stick):</strong> Say <strong>Yes</strong>. You will target your single network interface (likely named <code>em0</code> or <code>igb0</code>), create a WAN VLAN (e.g., Tag 10), and a LAN VLAN (e.g., Tag 20).</li>
+</ul>
+<ul>
+<li><strong>If using Option B (Two Physical Ports):</strong> Say <strong>No</strong>. It will simply ask you to identify which port is your WAN (the one plugged into the modem) and which is your LAN.</li>
+</ul>
+<p>Once assigned, pfSense will display an IP address (usually <code>192.168.1.1</code>). Plug a laptop into the LAN port (or the LAN VLAN switch port), type that IP into your browser, and you will be greeted by the pfSense setup wizard!</p>
+<p>Are you leaning toward buying a cheap managed switch for the &quot;Router-on-a-Stick&quot; method, or would you prefer to try hunting down a compatible network adapter to give the NUC a dedicated second port?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>I have these.</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>You struck gold in your spare parts bin! Having those USB-to-Ethernet adapters and that switch gives you a couple of great ways to approach this.</p>
+<p>Let&#039;s evaluate exactly what you have there and how you can use them for this build.</p>
+<h2>1. The TRENDnet Switch (TPE-TG44g or similar)</h2>
+<p>This is an 8-port Gigabit PoE+ (Power over Ethernet) switch.</p>
+<ul>
+<li><strong>The Good News:</strong> It&#039;s a high-quality Gigabit switch, and having PoE ports (ports 1–4) is fantastic. If you ever buy a prosumer Wi-Fi Access Point (like a TP-Link Omada or Ubiquiti UniFi) to handle your isolated VLAN Wi-Fi, this switch can power it directly through the ethernet cable—no power bricks required!</li>
+</ul>
+<ul>
+<li><strong>The Catch:</strong> This specific TRENDnet model line is an <strong>unmanaged switch</strong>. It cannot read or assign VLAN tags itself.</li>
+</ul>
+<ul>
+<li><strong>What this means for your build:</strong> You cannot use the &quot;Router-on-a-Stick&quot; method with this switch alone, because we can&#039;t configure VLAN IDs on its ports.</li>
+</ul>
+<h2>2. The USB-to-Ethernet Adapters (Your Ticket to Success)</h2>
+<p>Since the switch is unmanaged, adding a second physical port to your NUC using one of these USB adapters is your best route forward. You have two different ones here:</p>
+<h3>The HP USB 3.0 to Gigabit Adapter (Left)</h3>
+<ul>
+<li><strong>Part Number:</strong> 829834-001 (SPS: 829941-001)</li>
+</ul>
+<ul>
+<li><strong>The Verdict:</strong> This adapter typically uses an <strong>ASIX AX88179</strong> chipset. As mentioned before, this is one of the most widely supported USB ethernet chipsets in FreeBSD/pfSense.</li>
+</ul>
+<h3>The Unbranded USB 3.0 to Gigabit Adapter (Right)</h3>
+<ul>
+<li><strong>The Verdict:</strong> Based on the label format, this often utilizes a <strong>Realtek RTL8153</strong> chipset. FreeBSD support for Realtek USB chips can be hit-or-miss depending on the exact version, sometimes requiring manual driver compilation to prevent dropouts under heavy loads.</li>
+</ul>
+<h2>The Game Plan</h2>
+<p>Because you have the HP adapter, you can bypass the need for a managed switch entirely for your WAN setup! Here is how you should hook everything up:</p>
+<div class="code-card">
+  <div class="code-card-header">
+    <span class="code-lang">code</span>
+    <button class="copy-code-btn" onclick="copyCode(this)">
+      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+  <pre><code class="language-code">                  [Internet Modem]
+                         │
+                         ▼ (Ethernet Cable)
+               ┌──────────────────┐
+               │  HP USB Adapter  │
+               └─────────┬────────┘
+                         │ (Plugs into USB 3.0 port)
+                         ▼
+                  [ Intel NUC PC ]  &lt;-- Runs pfSense
+                         │
+                         ▼ (Built-in Intel Ethernet Port)
+               ┌──────────────────┐
+               │ TRENDnet Switch  │ &lt;-- Plugs into any port (5-8)
+               └─┬──────────────┬─┘
+                 │              │
+                 ▼              ▼
+           [Main Network]   [Access Point for Isolated Wi-Fi]*</code></pre>
+</div>
+<h3>Steps to get it running:</h3>
+<ol>
+<li><strong>Swap the drive:</strong> Put that 250GB SSD into the NUC.</li>
+</ol>
+<ol>
+<li><strong>Connect the Hardware:</strong> Plug the <strong>HP USB adapter</strong> into a USB 3.0 port (the blue ones) on the NUC. Connect your <strong>Modem</strong> to this HP adapter.</li>
+</ol>
+<ol>
+<li><strong>Connect the Switch:</strong> Run an ethernet cable from the NUC’s <strong>built-in motherboard ethernet port</strong> over to one of the non-PoE ports on the TRENDnet switch (Ports 5, 6, 7, or 8).</li>
+</ol>
+<ol>
+<li><strong>Boot and Assign:</strong> Boot into your pfSense USB installer. When it asks you to assign interfaces:</li>
+</ol>
+<p>*   Select the <strong>HP USB interface</strong> (it will likely show up named something like <code>ue0</code>) as your <strong>WAN</strong>.</p>
+<p>*   Select the <strong>Built-in Intel interface</strong> (likely named <code>em0</code> or <code>igb0</code>) as your <strong>LAN</strong>.</p>
+<h3>*A Note on the Isolated Wi-Fi (VLANs)</h3>
+<p>Because the TRENDnet switch cannot handle VLAN tagging, you have two simple ways to get your isolated 6-device network working from here:</p>
+<ol>
+<li><strong>The Software VLAN Method:</strong> You can actually broadcast a tagged VLAN directly from a smart Access Point plugged into the TRENDnet switch. Even though the switch is unmanaged, many unmanaged switches will blindly pass VLAN-tagged traffic straight through to the NUC. The NUC (pfSense) will strip the tag and isolate the devices perfectly.</li>
+</ol>
+<ol>
+<li><strong>The &quot;Two Access Point&quot; Method:</strong> If you have an old spare Wi-Fi router lying around, you can plug the <em>second</em> USB adapter (the Realtek one) into the NUC, assign it in pfSense as a completely separate physical network (OPT1), plug the spare router into it, and use it exclusively for those 6 devices. No VLAN configuration required at all—just pure physical isolation!</li>
+</ol>
+<p>Which approach sounds cleaner for your space: trying to pass a smart wireless VLAN through the switch, or just hooking up a separate physical access point to a second USB adapter?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>You asked if I had a spare wifi router. I do not have one, but I do have this. Since I have only set up regular internet in the past, I am not sure if it will work or not.</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>That is a classic piece of networking gear! What you have there is a <strong>D-Link EBR-2310</strong>.</p>
+<p>Unfortunately, this specific device will <strong>not work</strong> for your isolated Wi-Fi setup, for two major reasons:</p>
+<ol>
+<li><strong>It has no Wi-Fi:</strong> This is a strictly <em>wired</em> broadband router (hence the &quot;WIRED&quot; logo in the bottom left). It doesn&#039;t have internal antennas or wireless radios to broadcast a signal for your 6 devices.</li>
+</ol>
+<ol>
+<li><strong>It&#039;s a legacy device:</strong> The EBR-2310 is a Fast Ethernet (10/100 Mbps) router from the mid-to-late 2000s. Even if you only used its LAN ports as a wired switch, it would bottleneck your network to 100 Mbps, drastically slowing down anything plugged into it compared to your 1000 Mbps (Gigabit) TRENDnet switch.</li>
+</ol>
+<h2>The Path Forward: Getting those 6 devices on Wi-Fi</h2>
+<p>Since you don&#039;t have a spare wireless router to create a physically separate network via the second USB adapter, your best route is <strong>Method 1: The Software VLAN Method</strong>.</p>
+<p>To do this, you just need <strong>one dedicated, VLAN-capable wireless Access Point (AP)</strong>. You can find excellent, highly reliable ones online (like the <strong>TP-Link Omada EAP610</strong> or a used <strong>Ubiquiti UniFi UAP-AC-Lite</strong>) for quite cheap.</p>
+<p>Here is exactly how you will map it out visually:</p>
+<h3>How the traffic flows in this setup:</h3>
+<ol>
+<li>Your <strong>Main PC</strong> and your new <strong>Access Point</strong> both plug directly into your TRENDnet switch.</li>
+</ol>
+<ol>
+<li>The Access Point will broadcast <strong>two completely different Wi-Fi names (SSIDs)</strong> simultaneously:</li>
+</ol>
+<p><em>   🌐 </em>“MyHome-Main”* (No VLAN tag — for your standard devices).</p>
+<p><em>   🔒 </em>“Isolated-Devices”* (Tagged internally by the AP as <strong>VLAN 20</strong> — for your 6 devices).</p>
+<ol>
+<li>When one of those 6 devices sends data, the Access Point slaps a hidden &quot;VLAN 20&quot; digital tag onto that data packet.</li>
+</ol>
+<ol>
+<li>The packet passes straight through your unmanaged TRENDnet switch. The switch doesn&#039;t understand the tag, but it doesn&#039;t care—it just passes it along up to the NUC.</li>
+</ol>
+<ol>
+<li><strong>pfSense catches it.</strong> It reads the &quot;VLAN 20&quot; tag, applies your strict firewall blocks, and ensures those 6 devices can talk to the internet but can <em>never</em> peer into the rest of your home network.</li>
+</ol>
+<p>This keeps your physical desk incredibly clean (just the NUC, the TRENDnet switch, and one sleek Access Point powering all the Wi-Fi in your house).</p>
+<p>How does that sound? If you&#039;d like, we can dive straight into setting up the pfSense OS installer on your NUC first, and you can worry about picking up a cheap Access Point later once the core firewall is built!</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>Got it. Before I start flashing the software, there is one more tool. Will this tp link repeater work as a router?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>The <strong>TP-Link TL-WA850RE</strong> is a Wi-Fi Range Extender, and unfortunately, <strong>it will not work as a router, nor will it work for your isolated VLAN project.</strong></p>
+<p>Here is why, along with a creative fallback you <em>can</em> try since you have a second USB adapter.</p>
+<h3>Why the TL-WA850RE won&#039;t work for VLANs</h3>
+<ol>
+<li><strong>It lacks routing capabilities:</strong> It doesn&#039;t have the internal processing, DHCP management, or firewall capability to act as a primary router.</li>
+</ol>
+<ol>
+<li><strong>No Multi-SSID or VLAN support:</strong> Even if you switch it into its built-in &quot;Access Point Mode&quot; (using its single ethernet port to broadcast Wi-Fi), its basic consumer firmware is only capable of broadcasting <strong>one single Wi-Fi network at a time</strong>. It has no idea what a VLAN tag is and cannot map a specific Wi-Fi network to an isolated VLAN.</li>
+</ol>
+<h2>💡 The &quot;No-Cost&quot; Hardware Alternative (Using What You Have)</h2>
+<p>Since you don&#039;t have a VLAN-capable Access Point or a second router, you can actually use your <strong>second unbranded USB-to-Ethernet adapter</strong> to build a completely separate, physically isolated network for those 6 devices.</p>
+<p>By bypassing VLAN configurations completely, you can utilize your hardware to achieve full physical isolation:</p>
+<div class="code-card">
+  <div class="code-card-header">
+    <span class="code-lang">code</span>
+    <button class="copy-code-btn" onclick="copyCode(this)">
+      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+  <pre><code class="language-code">                  [Internet Modem]
+                         │
+                         ▼
+               ┌──────────────────┐
+               │  HP USB Adapter  │ &lt;-- (WAN - Internet In)
+               └─────────┬────────┘
+                         │ 
+                         ▼
+                  [ Intel NUC PC ]  
+                    │          │
+ (LAN - Main Net)   │          │ (OPT1 - Isolated Net)
+                    ▼          ▼
+         ┌─────────────┐    ┌─────────────────────┐
+         │  TRENDnet   │    │  Unbranded Adapter  │
+         │   Switch    │    └──────────┬──────────┘
+         └─────────────┘               │
+                                       ▼
+                            [TP-Link TL-WA850RE]* (Configured in AP Mode)
+                            (Broadcasts Wi-Fi for your 6 devices)</code></pre>
+</div>
+<h3>How to set this up:</h3>
+<ol>
+<li><strong>Set the Extender to Access Point Mode:</strong> Plug the TP-Link extender into a wall outlet near your NUC. Log into its settings via your phone or laptop (using the Tether app or <code>tplinkrepeater.net</code>) and switch its operation mode from &quot;Repeater&quot; to <strong>Access Point Mode</strong>. Give it a dedicated Wi-Fi name like <code>Isolated-6</code>.</li>
+</ol>
+<ol>
+<li><strong>Connect it to the NUC:</strong> Plug your <strong>unbranded USB adapter</strong> into a second USB port on the NUC. Run an ethernet cable directly from that adapter into the bottom of the TP-Link extender.</li>
+</ol>
+<ol>
+<li><strong>Configure pfSense:</strong> * The HP adapter will be your <strong>WAN</strong> (Modem).</li>
+</ol>
+<p>*   The NUC&#039;s built-in Ethernet port will be your <strong>LAN</strong> (Going to your TRENDnet switch for your main devices).</p>
+<p>*   The unbranded USB adapter will show up as a third interface, which you will enable and name <strong>OPT1</strong>.</p>
+<ol>
+<li><strong>Isolate OPT1:</strong> Inside the pfSense firewall rules dashboard, you will create a rule on the <strong>OPT1</strong> interface that says: <em>Allow traffic to the Internet, but Block all traffic where the destination is the LAN network.</em></li>
+</ol>
+<p>Because the TP-Link extender is plugged into a completely distinct physical network interface on your firewall, those 6 Wi-Fi devices will be entirely walled off from your main home network without needing any complex VLAN programming!</p>
+<p>Would you like to proceed with setting up the NUC using this three-interface physical setup?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>I am ready, but before installing, I have a question: can I reuse a 50GB partition on another ssd instead of wiping out the other one? Of course, as soon as I turn off the NUC to boot the other OS, it will instqntly stop the firewall, right?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>Yes, you hit the nail on the head: <strong>the moment you turn off or reboot the NUC to boot into another OS, your entire home network loses its firewall, router, and internet access.</strong> Because pfSense will be routing all your internet traffic through those USB adapters and ports, your network depends on that NUC running 24/7. If you boot into Windows or Linux on that machine to use it as a desktop, everyone and everything else in the house will instantly go offline.</p>
+<p>If you still want to proceed with dual-booting or testing it via a partition, here is how the 50GB plan plays out technically:</p>
+<h2>The 50GB Partition Question</h2>
+<p>Technically, <strong>50GB is plenty of space for pfSense</strong>, but dual-booting a dedicated network firewall on a shared drive comes with a few major warnings:</p>
+<h3>1. The Filesystem Clash</h3>
+<p>pfSense runs on FreeBSD and strongly prefers the <strong>ZFS</strong> or <strong>UFS</strong> filesystem.</p>
+<ul>
+<li>If the drive you want to use is already partitioned with Windows (<strong>NTFS</strong>) or Linux (<strong>ext4</strong>), the pfSense installer cannot easily resize those partitions on the fly like a modern Linux installer (like Ubuntu) does.</li>
+</ul>
+<ul>
+<li>To make this work, you would need to use a tool like GParted <em>beforehand</em> to shrink your current OS volume and leave 50GB of <strong>completely unallocated, raw space</strong> for pfSense to claim.</li>
+</ul>
+<h3>2. The Bootloader Nightmare</h3>
+<p>pfSense installs the FreeBSD bootloader. It does not automatically look for Windows or Linux installations to create a nice, friendly dual-boot menu (like GRUB does). Installing it onto a shared drive risks overwriting your existing boot sector, making it incredibly tedious to switch back and forth.</p>
+<h2>💡 The Ultimate Workaround: Run pfSense in a VM (Proxmox / Linux)</h2>
+<p>Since you have an Intel NUC with 8GB of RAM and a background with Linux, you don&#039;t have to choose between a dedicated firewall and reusing your hardware. You can <strong>virtualize it</strong>.</p>
+<p>Instead of dual-booting, you could install a lightweight Type-1 Hypervisor like <strong>Proxmox VE</strong> (or just use KVM/QEMU inside your favorite Linux distro) on that SSD.</p>
+<div class="code-card">
+  <div class="code-card-header">
+    <span class="code-lang">code</span>
+    <button class="copy-code-btn" onclick="copyCode(this)">
+      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+  <pre><code class="language-code">┌────────────────────────────────────────────────────────┐
+│                       Intel NUC                        │
+├────────────────────────────────────────────────────────┤
+│             Base OS (Proxmox VE or Linux)              │
+│  ┌──────────────────────────────┐  ┌────────────────┐  │
+│  │     Virtual Machine (VM)     │  │  Other Linux   │  │
+│  │          pfSense             │  │   Containers   │  │
+│  │ (Passes through USB adapters)│  │   or Desktops  │  │
+│  └──────────────────────────────┘  └────────────────┘  │
+└────────────────────────────────────────────────────────┘</code></pre>
+</div>
+<h3>Why this is perfect for your setup:</h3>
+<ol>
+<li><strong>No Wiping Required:</strong> You can partition the drive normally, install your Linux base environment, and allocate a 30GB–50GB virtual disk to pfSense.</li>
+</ol>
+<ol>
+<li><strong>Hardware Passthrough:</strong> You can target your two USB-to-Ethernet adapters and pass them directly into the pfSense Virtual Machine. To the firewall, it looks like real, physical hardware.</li>
+</ol>
+<ol>
+<li><strong>Simultaneous Use:</strong> pfSense can run in the background providing internet to your whole house 24/7, while you still use the rest of the NUC&#039;s 8GB of RAM and CPU to run Linux tools, Docker containers, or lightweight desktop environments.</li>
+</ol>
+<p>If you want the purest, most stable router experience, sacrificing a dedicated 250GB SSD and letting the NUC run standalone is always the gold standard. But if you want to keep using the NUC for other things, virtualization is the way to go.</p>
+<p>Which path sounds better for your workflow: keeping the firewall 100% standalone on its own drive, or diving into virtualization so the NUC can multitask?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>Got it. I like the option of running pfsense inside a virtual machine. I have kubuntu on the ssd right now, so I can definitely do it. Where can I download pfsense from a safe source?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>Running pfSense inside a virtual machine on your existing Kubuntu setup is a brilliant move. It keeps your current system intact, uses exactly the space you want, and gives you total control over the setup.</p>
+<p>You can download the free, open-source version safely directly from the official project site:</p>
+<ul>
+<li><strong>Official Website:</strong> <a href="https://www.pfsense.org/download/" target="_blank" rel="noopener noreferrer">pfsense.org/download</a></li>
+</ul>
+<h3>Which options to choose on the download page:</h3>
+<ul>
+<li><strong>Architecture:</strong> Select <strong>AMD64 (64-bit)</strong> (this covers Intel NUC chips perfectly).</li>
+</ul>
+<ul>
+<li><strong>Installer:</strong> Select <strong>DVD Image (ISO) Installer</strong>. <em>Do not choose the USB Memstick variant; the ISO image is exactly what your virtualization software needs to boot the virtual machine.</em></li>
+</ul>
+<h2>🛠️ Setting up the Hypervisor on Kubuntu</h2>
+<p>Since you are running Kubuntu, you have two excellent, native options to run this VM:</p>
+<h3>Option A: VirtualBox (Easiest UI)</h3>
+<p>If you want a straightforward GUI where configuring network bridges and passing through USB devices is visual and quick, download VirtualBox directly via your package manager:</p>
+<div class="code-card">
+  <div class="code-card-header">
+    <span class="code-lang">bash</span>
+    <button class="copy-code-btn" onclick="copyCode(this)">
+      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+  <pre><code class="language-bash">sudo apt update &amp;&amp; sudo apt install virtualbox</code></pre>
+</div>
+<h3>Option B: KVM/QEMU via Virtual Machine Manager (Best Performance)</h3>
+<p>If you want enterprise-grade virtualization built straight into the Linux kernel (near bare-metal speeds for your firewall), install KVM and its native graphical manager:</p>
+<div class="code-card">
+  <div class="code-card-header">
+    <span class="code-lang">bash</span>
+    <button class="copy-code-btn" onclick="copyCode(this)">
+      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+  <pre><code class="language-bash">sudo apt update &amp;&amp; sudo apt install qemu-kvm libvirt-daemon-system libvirt-clients bridge-utils virt-manager</code></pre>
+</div>
+<h2>⚠️ Crucial Step: Mapping Your Network Interfaces</h2>
+<p>When you configure the VM inside VirtualBox or Virt-Manager, you need to configure <strong>three separate network adapters</strong> to align with the hardware plan:</p>
+<ol>
+<li><strong>Adapter 1 (WAN):</strong> In the VM settings, change this from &quot;NAT&quot; to <strong>Bridged Adapter</strong> and target the <strong>HP USB Adapter interface</strong> (you can find its name in your host terminal using <code>ip a</code>). This hands your public modem traffic straight to the VM.</li>
+</ol>
+<ol>
+<li><strong>Adapter 2 (LAN):</strong> Set this to <strong>Bridged Adapter</strong> and target your NUC’s <strong>built-in motherboard Ethernet port</strong>. This pipes the secure internal network straight out to your physical TRENDnet switch.</li>
+</ol>
+<ol>
+<li><strong>Adapter 3 (OPT1 / Isolated Wi-Fi):</strong> Set this to <strong>Bridged Adapter</strong> and target the <strong>unbranded USB adapter</strong>. This will route traffic exclusively to your TP-Link extender.</li>
+</ol>
+<p>Once you create the VM shell with 2GB of RAM, 2 CPU cores, and a 30GB–50GB virtual drive, mount that downloaded pfSense <code>.iso</code> file into the VM&#039;s virtual optical drive and power it on!</p>
+<p>Ready to dive into the virtual hardware settings, or do you want to verify the exact Linux interface names of those USB adapters first?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>I am going with virtual machine and I have the iso ready. Now we can get the names of the adapters. I have ethernet cables ready to wire up the network</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>Awesome. Let&#039;s map out those interface names so you can map them perfectly inside your VM configuration.</p>
+<p>On your Kubuntu host, go ahead and plug <strong>both</strong> USB adapters into your NUC&#039;s USB ports. Leave the ethernet cables disconnected for just a moment—having them unplugged actually makes identifying which interface is which much easier.</p>
+<p>Open up your terminal and run the standard network device command:</p>
+<div class="code-card">
+  <div class="code-card-header">
+    <span class="code-lang">bash</span>
+    <button class="copy-code-btn" onclick="copyCode(this)">
+      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+  <pre><code class="language-bash">ip -br link show</code></pre>
+</div>
+<p>This will print a clean, compact list of all the network interfaces on your system. You will see an output that looks something like this:</p>
+<div class="code-card">
+  <div class="code-card-header">
+    <span class="code-lang">plaintext</span>
+    <button class="copy-code-btn" onclick="copyCode(this)">
+      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+  <pre><code class="language-plaintext">lo               UNKNOWN        00:00:00:00:00:00 &lt;LOOPBACK,UP,LOWER_UP&gt; 
+enp3s0           DOWN           48:21:0b:xx:xx:xx &lt;BROADCAST,MULTICAST&gt; 
+enp0s20f0u1      DOWN           9c:8e:99:xx:xx:xx &lt;BROADCAST,MULTICAST&gt;
+enp0s20f0u2      DOWN           00:e0:4c:xx:xx:xx &lt;BROADCAST,MULTICAST&gt;</code></pre>
+</div>
+<h2>How to Decode Your Output</h2>
+<p>Linux names network interfaces based on their physical location on the motherboard and USB bus. Here is how to match them up to your hardware setup:</p>
+<h3>1. The Built-In NUC Ethernet Port (Your LAN)</h3>
+<ul>
+<li><strong>What it looks like:</strong> It will usually start with <code>enp...</code> or <code>eth...</code> followed by short numbers (e.g., <code>enp3s0</code> or <code>eno1</code>).</li>
+</ul>
+<ul>
+<li><strong>How to identify it:</strong> It will be the native PCIe ethernet controller on your motherboard.</li>
+</ul>
+<h3>2. The USB Adapters (Your WAN and OPT1)</h3>
+<ul>
+<li><strong>What they look like:</strong> Modern Linux kernels name USB network interfaces by their USB port path. They typically look quite long, containing a <code>u</code> for USB (e.g., <code>enp0s20f0u1</code> or <code>enx9c8e99xxxxxx</code>).</li>
+</ul>
+<ul>
+<li><strong>How to distinguish the HP from the Unbranded adapter:</strong> Run this quick command to view the hardware manufacturing names tied to those interfaces:</li>
+</ul>
+<div class="code-card">
+  <div class="code-card-header">
+    <span class="code-lang">bash</span>
+    <button class="copy-code-btn" onclick="copyCode(this)">
+      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+  <pre><code class="language-bash">    lsusb</code></pre>
+</div>
+<p>Look for the lines mentioning <strong>ASIX Electronics</strong> (this is your <strong>HP adapter</strong>) and <strong>Realtek Semiconductor</strong> (this is your <strong>unbranded adapter</strong>).</p>
+<h2>Wire Up the Network</h2>
+<p>Once you know which Linux interface name belongs to which physical port, go ahead and connect your physical cables using this mapping guide:</p>
+<ol>
+<li><strong>The WAN Interface (HP Adapter):</strong> Plug an ethernet cable from your <strong>Internet Modem</strong> straight into the <strong>HP USB Adapter</strong>.</li>
+</ol>
+<ol>
+<li><strong>The LAN Interface (Built-in Port):</strong> Plug an ethernet cable from the <strong>NUC&#039;s built-in RJ45 port</strong> over to one of the standard ports (Ports 5–8) on your <strong>TRENDnet switch</strong>.</li>
+</ol>
+<ol>
+<li><strong>The OPT1 Interface (Unbranded Adapter):</strong> Plug an ethernet cable from the <strong>Unbranded USB Adapter</strong> straight into the ethernet port on your <strong>TP-Link Extender</strong> (which should be set to <em>Access Point Mode</em>).</li>
+</ol>
+<p>What are the exact interface names that popped up in your terminal after running <code>ip -br link show</code>? Once you give me those, we can plug them right into your KVM/VirtualBox network bridge settings!</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>Let&#039;s simplify the setup for now, and add the tplink and trendnet later. This were the outputs on the terminal (the cherry lpos is the wired keyboard I am using that has an integrated trackpad)</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>It looks like the terminal output text or screenshot didn&#039;t quite come through in your last message!</p>
+<p>No worries at all—simplifying the setup first is a fantastic troubleshooting strategy. Getting a basic &quot;1 WAN + 1 LAN&quot; network up and running inside your virtual machine makes it incredibly easy to confirm pfSense is routing traffic correctly before throwing the rest of the hardware into the mix.</p>
+<p>Go ahead and paste or drop that terminal output whenever you&#039;re ready. Once we have those interface names, we&#039;ll strip the plan down to just the NUC and your main connection to get you online!</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>You&#039;re right! Here&#039;s the screenshot</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>Perfect, seeing the actual terminal output makes this crystal clear. Keeping it to a simple 1 WAN and 1 LAN setup first is the absolute best way to ensure everything works perfectly.</p>
+<p>Based on your screenshot, here are your exact network interface identities:</p>
+<h2>🔍 Your Hardware Interface Map</h2>
+<h3>1. The LAN Interface (Your NUC&#039;s Built-In Port)</h3>
+<ul>
+<li><strong>Linux Interface Name:</strong> <code>enp0s25</code></li>
+</ul>
+<ul>
+<li><strong>How to connect it:</strong> Run an ethernet cable directly from this native port on your NUC to the computer or device you want to use to configure pfSense (or into your main setup later).</li>
+</ul>
+<h3>2. The WAN Interface (The HP USB Adapter)</h3>
+<ul>
+<li><strong>Linux Interface Name:</strong> <code>enx0050b61ef93d</code></li>
+</ul>
+<ul>
+<li><strong>Proof from your log:</strong> Your <code>lsusb</code> output perfectly matches this to the stable <strong>ASIX Electronics Corp. AX88179 Gigabit Ethernet</strong> chip.</li>
+</ul>
+<ul>
+<li><strong>How to connect it:</strong> Plug this HP USB adapter into the NUC, and connect an ethernet cable from your <strong>Internet Modem</strong> straight into it.</li>
+</ul>
+<p><em>(Note: <code>virbr0</code> is just a virtual loopback bridge automatically created by the Linux kernel&#039;s virtualization components—you can completely ignore it).</em></p>
+<h2>🛠️ Step 1: Create the Virtual Machine Network Bridges</h2>
+<p>Because pfSense needs to take full control of those physical ports, you cannot just use a default &quot;NAT&quot; network in your hypervisor. You need to create <strong>Network Bridges</strong> on Kubuntu so your VM can talk directly to the wires.</p>
+<p>Depending on which software you opened, here is how to apply these names:</p>
+<h3>If using VirtualBox:</h3>
+<ol>
+<li>Open your VM settings and go to <strong>Network</strong>.</li>
+</ol>
+<ol>
+<li><strong>Enable Adapter 1 (WAN):</strong> Change attached to: <strong>Bridged Adapter</strong>. Under Name, select <code>enx0050b61ef93d</code>.</li>
+</ol>
+<ol>
+<li><strong>Enable Adapter 2 (LAN):</strong> Change attached to: <strong>Bridged Adapter</strong>. Under Name, select <code>enp0s25</code>.</li>
+</ol>
+<h3>If using Virt-Manager (KVM):</h3>
+<ol>
+<li>When configuring the new VM hardware, click <strong>Add Hardware</strong> -&gt; <strong>Network</strong>.</li>
+</ol>
+<ol>
+<li><strong>For WAN:</strong> Select Network source: <strong>Bridge device...</strong> and type device name: <code>enx0050b61ef93d</code>.</li>
+</ol>
+<ol>
+<li><strong>For LAN:</strong> Add a second network device, select <strong>Bridge device...</strong> and type device name: <code>enp0s25</code>.</li>
+</ol>
+<h2>🚀 Step 2: Booting the pfSense Installer</h2>
+<p>Once your virtual network cables are mapped to those names, mount your downloaded pfSense ISO file as a virtual CD-ROM and power on the VM.</p>
+<p>The console will scroll through a text-based setup. Follow the standard prompts to install it onto your 30GB-50GB virtual drive. When it finishes installing, it will reboot the VM and land you on the final console configuration screen.</p>
+<p>It will ask you: <strong>&quot;Do you want to set up VLANs now?&quot;</strong> * Type <strong><code>n</code></strong> (No) and hit enter.</p>
+<p>Next, it will ask you to assign your interfaces based on the internal names it sees (usually starting with <code>vtnet0</code> and <code>vtnet1</code> inside a VM environment):</p>
+<ol>
+<li><strong>Enter the WAN interface name:</strong> Look at the MAC addresses displayed on the screen. Match the one that corresponds to your HP adapter, type its internal name, and press Enter.</li>
+</ol>
+<ol>
+<li><strong>Enter the LAN interface name:</strong> Type the remaining interface name and press Enter.</li>
+</ol>
+<p>Once finished, pfSense will complete its boot process and display a local IP address (by default, it&#039;s usually <code>192.168.1.1</code>).</p>
+<p>Do you have your hypervisor software open and ready to build the VM shell, or would you like to verify any settings there first?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>I am using QEMU/KVM, and the first thing it asks is how to install the operating system. I selelcted ISO image or cd ROM, not network install or importing an existing disk image. There is an option for manual install.</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>Selecting <strong>&quot;Local install media (ISO image or CDROM)&quot;</strong> is exactly the right path.</p>
+<p>Since you have the pfSense ISO downloaded on your Kubuntu drive, you can point KVM straight to it. Here is how to step through this first screen in <strong>Virt-Manager</strong> (the QEMU/KVM graphical interface):</p>
+<h2>🛠️ Step 1: Locating the ISO</h2>
+<ol>
+<li>Click <strong>Forward</strong>.</li>
+</ol>
+<ol>
+<li>Click <strong>Browse...</strong> to select your pfSense ISO.</li>
+</ol>
+<p><em>   </em>Tip:* If you haven&#039;t set up a custom storage pool, click <strong>Browse Local</strong> at the bottom of the pop-up window and navigate to your <code>~/Downloads</code> folder to select the <code>.iso</code> file.</p>
+<ol>
+<li><strong>OS Type Detection:</strong> Uncheck the box that says &quot;Automatically detect from the installation media / source&quot; if it gets stuck trying to identify FreeBSD.</li>
+</ol>
+<ol>
+<li>In the search box below it, type <strong>FreeBSD</strong> and select the latest version available (e.g., <em>FreeBSD 14.x</em> or <em>FreeBSD 13.x</em>). If you don&#039;t see it, selecting the generic <strong>FreeBSD</strong> profile works perfectly.</li>
+</ol>
+<ol>
+<li>Click <strong>Forward</strong>.</li>
+</ol>
+<h2>🛠️ Step 2: RAM and CPU Allocation</h2>
+<p>pfSense is incredibly lightweight, but since your NUC has 8GB of RAM, we can give it a highly comfortable buffer:</p>
+<ul>
+<li><strong>Memory (RAM):</strong> Set this to <strong>2048 MiB</strong> (2 GB).</li>
+</ul>
+<ul>
+<li><strong>CPUs:</strong> Set this to <strong>2</strong>.</li>
+</ul>
+<p>Click <strong>Forward</strong>.</p>
+<h2>🛠️ Step 3: Storage Allocation</h2>
+<p>This is where you allocate that 30GB–50GB virtual slice of your SSD:</p>
+<ul>
+<li>Select <strong>Create a disk image for the virtual machine</strong>.</li>
+</ul>
+<ul>
+<li>Enter <strong>30.0 GB</strong> or <strong>50.0 GB</strong> (even 20 GB is more than enough for a standard home routing setup, so whatever you feel comfortable carving off your SSD is perfect).</li>
+</ul>
+<p>Click <strong>Forward</strong>.</p>
+<h2>⚠️ Step 4: Name and Customizing Network Interfaces (The Crucial Step!)</h2>
+<p>Before you click &quot;Finish&quot; on the final step, there are two adjustments you must make:</p>
+<ol>
+<li><strong>Name the VM:</strong> Give it a clean name like <code>pfSense-Router</code>.</li>
+</ol>
+<ol>
+<li><strong>Check the box:</strong> <strong>&quot;Customize configuration before install.&quot;</strong> This is absolutely vital because KVM only gives you <em>one</em> default virtual network interface by default, and we need to pass through both of your physical ports.</li>
+</ol>
+<p>Once you check that box and click <strong>Finish</strong>, a hardware details window will open up. Keep that window open, and we will add your physical <code>enp0s25</code> (LAN) and <code>enx0050b61ef93d</code> (WAN) interfaces directly to the virtual machine!</p>
+<p>Ready to map those ports in the hardware customization menu?</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>Ready! Before I click finish and the window pops up, there is a dropdown for Network Selection and the default is NAT virtual network. There are options for Bridge Device, Macvtap device, vDPA device.</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>Since you are using Virt-Manager, we want to bypass the default virtual NAT network so pfSense can talk directly to the raw cables.</p>
+<p>Because we have two completely different physical ports we need to feed into this VM, we will use <strong>&quot;Bridge device&quot;</strong> (or <strong>&quot;Macvtap device&quot;</strong> as a highly reliable, zero-config alternative if your Kubuntu host doesn&#039;t have system-wide network bridges pre-configured).</p>
+<p>For absolute simplicity without needing to edit your host&#039;s <code>/etc/netplan/</code> or network configuration files to build a system bridge, we will use the <strong>Macvtap device</strong> option. It acts like a direct, raw pipeline to your physical ethernet card.</p>
+<p>Here is exactly how to set up the first interface before clicking finish, and then how we will add the second one.</p>
+<h2>🛠️ Step 1: Set up Interface 1 (WAN / HP Adapter)</h2>
+<p>In the dropdown selection on this &quot;Ready&quot; screen:</p>
+<ol>
+<li>Under <strong>Network Selection</strong>, change the dropdown to: <strong>Macvtap device</strong>.</li>
+</ol>
+<ol>
+<li>In the text box or dropdown next to it, enter or select: <code>enx0050b61ef93d</code> (This is your ASIX/HP USB adapter).</li>
+</ol>
+<ol>
+<li>Under <strong>Source mode</strong>, select <strong>Bridge</strong>.</li>
+</ol>
+<ol>
+<li>Make sure <strong>&quot;Customize configuration before install&quot;</strong> is checked.</li>
+</ol>
+<ol>
+<li>Click <strong>Finish</strong>.</li>
+</ol>
+<h2>🛠️ Step 2: Add Interface 2 (LAN / NUC Port) in the Customization Window</h2>
+<p>Once you click finish, the hardware customization window will pop up. Your VM isn&#039;t running yet—it’s waiting for your changes.</p>
+<ol>
+<li>At the very bottom-left of that window, click the <strong>&quot;Add Hardware&quot;</strong> button.</li>
+</ol>
+<ol>
+<li>In the list on the left of the pop-up, select <strong>Network</strong>.</li>
+</ol>
+<ol>
+<li>Set <strong>Network source</strong> to: <strong>Macvtap device</strong>.</li>
+</ol>
+<ol>
+<li>Set <strong>Device name</strong> to your NUC&#039;s built-in ethernet interface: <code>enp0s25</code>.</li>
+</ol>
+<ol>
+<li>Set <strong>Source mode</strong> to: <strong>Bridge</strong>.</li>
+</ol>
+<ol>
+<li>Set <strong>Device model</strong> (under advanced options, if visible) to <strong>virtio</strong> (this gives the best, most efficient virtualized network speeds).</li>
+</ol>
+<ol>
+<li>Click <strong>Finish</strong> to add this second card to the VM.</li>
+</ol>
+<h2>🛠️ Step 3: Double Check Your VM Hardware List</h2>
+<p>Before starting the installation, look at the left pane of your VM customization window. You should see two network cards listed, typically looking like this:</p>
+<ul>
+<li><strong>NIC [some MAC address]</strong> (Mapped to <code>enx0050b61ef93d</code> — WAN)</li>
+</ul>
+<ul>
+<li><strong>NIC [some MAC address]</strong> (Mapped to <code>enp0s25</code> — LAN)</li>
+</ul>
+<p>If those both look correct, click the <strong>&quot;Begin Installation&quot;</strong> button in the top-left corner!</p>
+<p>The Virtual Machine screen will open, and you will see the FreeBSD/pfSense installer booting up. Let me know when you see the welcome menu!</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-user">
+          <div class="message-header">
+            <div class="message-avatar">U</div>
+            <span>User</span>
+          </div>
+          <div class="message-content">
+            <p>I cannot select the source mode for either network source. I can change the network source to be Bridge device instead of Macvtap device. When I select Macvtap device, there is a note that says &quot;In most configurations, macvtap does not work for host to guest network communication&quot;.</p>
+
+          </div>
+        </div>
+      
+
+        <div class="message-card role-assistant">
+          <div class="message-header">
+            <div class="message-avatar">A</div>
+            <span>AI</span>
+          </div>
+          <div class="message-content">
+            <p>That is a massive catch, and you are incredibly sharp for flagging that warning.</p>
+<p>That warning is a absolute dealbreaker for your LAN setup. Here is why: <strong>Since Kubuntu is your host, it needs to get its own IP address, DNS, and internet routing from the pfSense VM.</strong> If you use Macvtap for your LAN (<code>enp0s25</code>), the host-to-guest communication block means your Kubuntu system will be completely cut off from its own virtual router. You wouldn&#039;t even be able to open the pfSense web configuration page from your browser!</p>
+<p>To fix this, we want to use a <strong>Bridge device</strong> instead.</p>
+<p>We can set up a system network bridge in Kubuntu in less than a minute. Since Kubuntu uses NetworkManager, we can do this easily via the terminal or the GUI. Let&#039;s do it via the terminal since it&#039;s fastest and least prone to menu-hunting.</p>
+<h2>🛠️ Step 1: Create a Network Bridge on Kubuntu</h2>
+<p>Open a terminal on your Kubuntu host and run these three commands to build a bridge (we&#039;ll name it <code>br0</code>) and attach your physical LAN port (<code>enp0s25</code>) to it:</p>
+<ol>
+<li><strong>Create the bridge interface:</strong></li>
+</ol>
+<div class="code-card">
+  <div class="code-card-header">
+    <span class="code-lang">bash</span>
+    <button class="copy-code-btn" onclick="copyCode(this)">
+      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+  <pre><code class="language-bash">    sudo nmcli connection add type bridge con-name br0 ifname br0</code></pre>
+</div>
+<ol>
+<li><strong>Assign your physical LAN port to the bridge:</strong></li>
+</ol>
+<div class="code-card">
+  <div class="code-card-header">
+    <span class="code-lang">bash</span>
+    <button class="copy-code-btn" onclick="copyCode(this)">
+      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+  <pre><code class="language-bash">    sudo nmcli connection add type bridge-slave con-name br0-port ifname enp0s25 master br0</code></pre>
+</div>
+<ol>
+<li><strong>Bring the bridge up:</strong></li>
+</ol>
+<div class="code-card">
+  <div class="code-card-header">
+    <span class="code-lang">bash</span>
+    <button class="copy-code-btn" onclick="copyCode(this)">
+      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+  <pre><code class="language-bash">    sudo nmcli connection up br0</code></pre>
+</div>
+<p>Now, if you run <code>ip -br link show</code> again, you will see a new interface named <code>br0</code> listed as <code>UP</code>. This bridge acts like a virtual switch inside your Linux kernel.</p>
+<h2>🛠️ Step 2: Map the Interfaces in Virt-Manager</h2>
+<p>Now that <code>br0</code> exists on your host system, go back to your Virt-Manager VM hardware customization window.</p>
+<h3>For LAN (Interface 2):</h3>
+<ol>
+<li>Select your LAN network interface card.</li>
+</ol>
+<ol>
+<li>Change the Network source to: <strong>Bridge device...</strong></li>
+</ol>
+<ol>
+<li>In the Device name box, type: <strong><code>br0</code></strong></li>
+</ol>
+<ol>
+<li>Set the Device model to <strong>virtio</strong>.</li>
+</ol>
+<h3>For WAN (Interface 1 / HP USB Adapter):</h3>
+<p>Because the host (Kubuntu) does <em>not</em> need to communicate with the guest (pfSense) over the WAN port (that&#039;s only for raw internet coming in from your modem), you can actually keep this one as a <strong>Macvtap device</strong> mapping directly to <code>enx0050b61ef93d</code>.</p>
+<ul>
+<li><em>Alternatively:</em> If Virt-Manager complains or you prefer symmetry, you can create a second bridge (e.g., <code>br-wan</code> mapped to your USB adapter) using the same terminal commands, but Macvtap is perfectly fine and safe here because we <em>want</em> the host to ignore raw WAN traffic.</li>
+</ul>
+<h2>🚀 Step 3: Begin Installation</h2>
+<p>With <strong><code>br0</code></strong> set as your LAN network source and your HP USB adapter set as your WAN source, you are completely green-lit.</p>
+<p>Click <strong>Begin Installation</strong> in the top left! Let me know when the FreeBSD installer boots up on your screen.</p>
+
+          </div>
+        </div>
+      
+    </main>
+  </div>
+
+  <script>
+    const toggle = document.getElementById('theme-toggle-checkbox');
+    let storedTheme = null;
+    try {
+      storedTheme = localStorage.getItem('theme');
+    } catch (e) {
+      console.warn('localStorage is not available:', e);
+    }
+    
+    if (!storedTheme) {
+      storedTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    
+    if (storedTheme === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      toggle.checked = true;
+    }
+    
+    toggle.addEventListener('change', (e) => {
+      if (e.target.checked) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        try {
+          localStorage.setItem('theme', 'dark');
+        } catch (err) {}
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+        try {
+          localStorage.setItem('theme', 'light');
+        } catch (err) {}
+      }
+    });
+
+    async function copyCode(button) {
+      const codeBlock = button.closest('.code-card').querySelector('code');
+      const originalBtnText = button.querySelector('span').textContent;
+      
+      try {
+        await navigator.clipboard.writeText(codeBlock.textContent);
+        button.querySelector('span').textContent = 'Copied!';
+        button.style.borderColor = '#10b981';
+        button.style.color = '#10b981';
+        
+        setTimeout(() => {
+          button.querySelector('span').textContent = originalBtnText;
+          button.style.borderColor = '';
+          button.style.color = '';
+        }, 2000);
+      } catch (err) {
+        console.error('Failed to copy text: ', err);
+      }
+    }
+
+    window.addEventListener('message', (event) => {
+      if (event.data && event.data.action === 'print') {
+        window.print();
+      }
+    });
+  </script>
+</body>
+</html>
